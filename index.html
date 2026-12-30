@@ -1,31 +1,26 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'self' data:; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Acceso privado</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Vista privada</title>
 <style>
 body { margin: 0; min-height: 100svh; display: grid; place-items: center; background: #2a1155; color: #fff; font: 1.125rem/1.5 system-ui, sans-serif; }
-form { width: min(24rem, 100% - 3rem); } h1 { margin: 0 0 .5rem; font-size: 2rem; line-height: 1.1; } p { margin: 0 0 1.5rem; }
-label { display: block; margin-bottom: .4rem; font-weight: 600; }
-input, button { box-sizing: border-box; width: 100%; padding: .85rem 1rem; border: 2px solid #fff; border-radius: .75rem; font: inherit; }
-button { margin-top: .75rem; background: #fff; color: #2a1155; font-weight: 700; cursor: pointer; } button:disabled { opacity: .6; cursor: wait; }
-:focus-visible { outline: 3px solid #ffb72e; outline-offset: 3px; } output { display: block; min-height: 1.5rem; margin-top: 1rem; color: #ffd48a; }
+main { width: min(24rem, 100% - 3rem); text-align: center; }
 </style></head><body>
-<form><h1>Vista privada</h1><p>Escribe la contraseña que recibiste para ver esta página.</p>
-<label for="p">Contraseña</label><input id="p" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" required autofocus>
-<button>Abrir</button><output role="status"></output><noscript>Activa JavaScript para abrir la página.</noscript></form>
+<main role="status">Abriendo…</main><noscript>Activa JavaScript para abrir la página.</noscript>
 <script>
-const f = document.querySelector('form'), p = f.querySelector('input'), b = f.querySelector('button'), o = f.querySelector('output');
-if (top !== self) f.remove(); // no se abre dentro de otra web
-f.onsubmit = async e => {
-  e.preventDefault(); b.disabled = true; o.value = 'Abriendo…';
+const o = document.querySelector('main'), k = location.hash.slice(1);
+addEventListener('hashchange', () => location.reload());
+(async () => {
+  if (top !== self) return o.textContent = 'Abre el enlace en una pestaña nueva.'; // no se muestra dentro de otra web
+  if (!k) return o.textContent = 'Este enlace está incompleto. Pide el enlace completo a quien te lo envió.';
   let d, html;
   try { const r = await fetch('datos.bin', { cache: 'no-cache' }); if (!r.ok) throw 0; d = await r.arrayBuffer(); }
-  catch { o.value = 'No se pudo cargar. Revisa tu conexión e intenta otra vez.'; b.disabled = false; return; }
+  catch { return o.textContent = 'No se pudo cargar. Revisa tu conexión y recarga la página.'; }
   try {
-    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(p.value.toUpperCase().replace(/[^A-Z0-9]/g, '')), 'PBKDF2', false, ['deriveKey']);
-    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: d.slice(0, 16), iterations: 1000000 }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(k), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: d.slice(0, 16), iterations: 100000 }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
     const z = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(16, 28) }, key, d.slice(28));
     html = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-  } catch { o.value = 'Contraseña incorrecta.'; b.disabled = false; p.select(); return; }
+  } catch { return o.textContent = 'Este enlace no es válido. Pide el enlace completo a quien te lo envió.'; }
   document.open(); document.write(html); document.close();
-};
+})();
 </script></body></html>
